@@ -48,3 +48,6 @@ Thumbs.db
 
 # Local dev-server config for the Claude app
 /.claude/launch.json
+
+# Local Cloudflare dev state
+/.wrangler

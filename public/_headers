@@ -1,3 +1,24 @@
-# Cloudflare Pages: the résumé keeps one URL, so browsers must recheck it on every visit (a cheap 304 when unchanged).
+# Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
+# The CSP allows one inline script, the theme script in src/index.html, by its hash. Changing that script
+# changes the hash: src/csp.spec.ts fails until the hash here is updated. Critical-CSS inlining is off in
+# angular.json because it adds an inline script of its own. Inline styles are allowed because the build inlines
+# the Google Fonts CSS as a <style> tag (it changes when Google does, so it cannot be pinned by hash).
+# Cloudflare Web Analytics is injected by Pages.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Y8M2nyVjJnbpSzcmLPBDqtbo3uvzaY9uq6XXH+BQgis=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# The résumé keeps one URL, so browsers must recheck it on every visit (a cheap 304 when unchanged).
 /assets/abdelrahman-hegab-resume.pdf
   Cache-Control: no-cache
+
+# Built JS and CSS have a content hash in their names, so they can be cached for good.
+/*.js
+  Cache-Control: public, max-age=31536000, immutable
+/*.css
+  Cache-Control: public, max-age=31536000, immutable
