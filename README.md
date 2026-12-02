@@ -9,7 +9,7 @@ bun install
 bun run start   # dev server on :4200
 bun run build
 bun run test
-bun run cv      # build the CV PDFs (needs: brew install tectonic)
+bun run cv      # build the résumé PDF (needs: brew install tectonic)
 bun run check   # build + tests + knip (dead code)
 ```
 
