@@ -1,0 +1,95 @@
+<div class="hg-trace-axis hg-label">
+  <span class="who-h">Span</span>
+  <span class="ticks">
+    @for (y of ticks; track y) {
+      <span [style.--y]="y">{{ y }}</span>
+    }
+  </span>
+  <span class="dur-h">Duration</span>
+</div>
+@for (s of spans; track s.name; let i = $index) {
+  <div class="hg-span-item" [class.open]="picked() === i" [style.--i]="i">
+    <button
+      class="hg-span"
+      type="button"
+      [class.is-live]="s.live"
+      [attr.aria-expanded]="picked() === i"
+      [attr.aria-label]="s.label"
+      [attr.aria-controls]="'span-' + i"
+      [style.--a]="s.a"
+      [style.--b]="s.b"
+      (click)="pick(i, $event)"
+    >
+      <span class="who">
+        <!-- Company marks, redrawn in one colour from each company's own logo. -->
+        @switch (s.logo) {
+          @case ('spare') {
+            <!-- The box is fitted to the mark itself, so it fills its 28px like the others. -->
+            <svg class="hg-logo" viewBox="74 72 292 296" fill="currentColor" aria-hidden="true">
+              <polygon points="80,178 140,118 140,212 275,78 352,78 80,350" />
+              <polygon points="360,262 300,322 300,228 165,362 88,362 360,90" />
+            </svg>
+          }
+          @case ('alfan') {
+            <svg class="hg-logo" viewBox="1.2 4 40 40" fill="currentColor" aria-hidden="true">
+              <path
+                d="M38.42 33.46C38.36 33.32 27.08 9.29 27.08 9.29C26.03 7.1 23.8 5.6 21.22 5.6C18.65 5.6 16.42 7.1 15.37 9.28L9.55 21.68C9.38 22.09 9.28 22.55 9.28 23.02C9.28 24.64 10.39 25.99 11.89 26.37C11.97 26.39 12.06 26.41 12.15 26.42C14.21 26.88 16.02 27.99 17.37 29.52C18.04 30.28 18.59 31.14 19 32.07C19.53 33.28 19.82 34.62 19.82 36.02C19.82 36.75 19.74 37.45 19.59 38.13C19.57 38.23 19.54 38.34 19.52 38.44C19.48 38.65 19.46 38.86 19.46 39.08C19.46 40.98 21 42.52 22.9 42.52H32.45C36.04 42.52 38.95 39.61 38.95 36.02C38.95 35.11 38.76 34.24 38.43 33.46Z"
+              />
+              <circle cx="9.99" cy="36.02" r="6.5" />
+            </svg>
+          }
+          @case ('tensorgraph') {
+            <!-- A solid tile with TensorGraph's network cut out of it (a mask), so the card shows through the lines. -->
+            <svg class="hg-logo" viewBox="0 0 24 24" aria-hidden="true">
+              <mask id="tg-cut">
+                <rect width="24" height="24" fill="#fff" />
+                <!-- A hexagonal network: the outline and three spokes meeting at a centre node. -->
+                <path
+                  d="M12 5.2 17.9 8.6V15.4L12 18.8 6.1 15.4V8.6Z M12 12V5.2 M12 12 6.1 15.4 M12 12 17.9 15.4"
+                  fill="none"
+                  stroke="#000"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+                <g fill="#000">
+                  <circle cx="12" cy="5.2" r="1.25" />
+                  <circle cx="17.9" cy="8.6" r="1.25" />
+                  <circle cx="17.9" cy="15.4" r="1.25" />
+                  <circle cx="12" cy="18.8" r="1.25" />
+                  <circle cx="6.1" cy="15.4" r="1.25" />
+                  <circle cx="6.1" cy="8.6" r="1.25" />
+                  <circle cx="12" cy="12" r="1.25" />
+                </g>
+              </mask>
+              <rect width="24" height="24" rx="6" fill="currentColor" mask="url(#tg-cut)" />
+            </svg>
+          }
+        }
+        <span
+          ><b>{{ s.name }}</b
+          ><span class="hg-label">{{ s.role }}</span></span
+        >
+      </span>
+      <span class="track"><i class="bar"></i></span>
+      <span class="dur">{{ s.dur }}<span class="hg-chev" aria-hidden="true"></span></span>
+    </button>
+    <div
+      class="hg-span-panel"
+      [id]="'span-' + i"
+      role="region"
+      [attr.aria-label]="s.name"
+      [attr.inert]="picked() === i ? null : ''"
+    >
+      <div>
+        <ul class="hg-points">
+          @for (pt of s.points; track pt.area; let j = $index) {
+            <li class="hg-point" [style.--i]="j">
+              <span class="hg-label">{{ pt.area }}</span>
+              <p>{{ pt.text }}</p>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+}

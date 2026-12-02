@@ -1,0 +1,41 @@
+<div class="wf-head">
+  <span class="hg-label">Illustrative trace · {{ spans()[0].name }} · {{ hint }}</span>
+  <span class="wf-total">{{ scale }} ms</span>
+</div>
+<div class="wf-row wf-axis hg-label" aria-hidden="true">
+  <span class="wf-axis-gap"></span>
+  <span class="wf-track">
+    @for (t of ticks; track t) {
+      <span class="wf-tick" [style.left.%]="(t / scale) * 100">{{ t }}</span>
+    }
+    <i class="wf-cursor" [class.on]="sweeping()" [style.left.%]="(cursor() / scale) * 100"></i>
+  </span>
+  <span class="wf-axis-gap"></span>
+</div>
+@for (s of spans(); track s.name; let i = $index) {
+  <button
+    type="button"
+    class="wf-row wf-span"
+    [class.on]="s.on"
+    [class.slow]="s.slow"
+    [class.picked]="picked() === i"
+    [attr.aria-pressed]="picked() === i"
+    (mouseenter)="picked.set(i)"
+    (focus)="picked.set(i)"
+    (click)="picked.set(i)"
+  >
+    <span class="wf-name" [style.--depth]="s.depth">
+      <b>{{ s.name }}</b><span class="wf-svc">{{ s.service }}</span>
+    </span>
+    <span class="wf-track"
+      ><i class="wf-bar" [style.left.%]="s.left" [style.width.%]="s.width"></i
+    ></span>
+    <span class="wf-dur">{{ s.on ? s.dur + ' ms' : '' }}</span>
+  </button>
+}
+<div class="wf-foot">
+  <code class="wf-attrs" aria-live="polite">{{ spans()[picked()].attrs }}</code>
+  <div class="hg-btns">
+    <button class="hg-btn hg-btn-ghost" type="button" (click)="replay()">Replay</button>
+  </div>
+</div>

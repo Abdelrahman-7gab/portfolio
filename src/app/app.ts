@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CareerTrace } from './career-trace';
 import {
   CHAPTERS,
   COMMITS,
@@ -19,10 +20,11 @@ import {
   RECEIPT,
   SPANS,
   STACK,
-  TRACE,
 } from './content';
+import { NameLens } from './name-lens';
 import type { Stage } from './stage-3d';
-import { NOW, duration, monthYear, months, year } from './time';
+import { NOW, months } from './time';
+import { TraceWaterfall } from './trace-waterfall';
 
 const FIRST = SPANS[SPANS.length - 1].from; // the earliest span starts the career trace
 const WORDS = [
@@ -48,6 +50,7 @@ const CAN_3D = !STILL && typeof window !== 'undefined' && 'WebGL2RenderingContex
 @Component({
   selector: 'app-root',
   templateUrl: './app.html',
+  imports: [NameLens, TraceWaterfall, CareerTrace],
   host: {
     '(document:keydown)': 'onKey($event)',
     '[class.has-3d]': 'has3d()',
@@ -72,26 +75,8 @@ export class App {
   private readonly yearsWorked = Math.floor(months(FIRST, NOW) / 12);
   protected readonly careerYears = WORDS[this.yearsWorked] ?? this.yearsWorked;
 
-  // The trace's x-axis runs from just before the first span to just after today.
-  protected readonly start = Math.floor(year(FIRST) - 0.3);
-  protected readonly end = year(NOW) + 0.3;
-  protected readonly ticks = Array.from(
-    { length: NOW[0] - Math.ceil(this.start) + 1 },
-    (_, i) => Math.ceil(this.start) + i,
-  );
-  protected readonly spans = SPANS.map((s) => ({
-    ...s,
-    live: !s.to,
-    a: year(s.from),
-    b: year(s.to ?? NOW),
-    dur: duration(months(s.from, s.to ?? NOW)),
-    // What a screen reader says for the role button: dates in words instead of bar positions and "2Y 9M".
-    label: `${s.name}, ${s.role}, ${monthYear(s.from)} to ${s.to ? monthYear(s.to) : 'now'}`,
-  }));
-
   protected readonly current = signal(0);
   protected readonly built = signal(new Set<string>(['hello']));
-  protected readonly picked = signal(-1); // career accordion: all roles start collapsed
   protected readonly copied = signal<string | null>(null);
   private readonly email = viewChild<ElementRef<HTMLElement>>('email');
   protected readonly theme = signal<'dark' | 'light'>('dark');
@@ -100,23 +85,6 @@ export class App {
   private readonly stageHost = viewChild<ElementRef<HTMLElement>>('stage');
   private stage?: Stage;
 
-  // Trace waterfall: a cursor sweeps through time and each span draws in as it is reached.
-  protected readonly traceScale = TRACE[0].dur;
-  protected readonly traceTicks = [0, 100, 200, 300, 400];
-  protected readonly cursor = signal(0);
-  protected readonly sweeping = signal(false);
-  protected readonly hovered = signal(3);
-  protected readonly trace = computed(() =>
-    TRACE.map((s) => {
-      const shown = Math.max(0, Math.min(s.dur, this.cursor() - s.start));
-      return {
-        ...s,
-        left: (s.start / this.traceScale) * 100,
-        width: (shown / this.traceScale) * 100,
-        on: this.cursor() >= s.start,
-      };
-    }),
-  );
   protected readonly progress = computed(() => ((this.current() + 1) / CHAPTERS.length) * 100);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -173,21 +141,6 @@ export class App {
   private build(id: string) {
     if (this.built().has(id)) return;
     this.built.update((s) => new Set(s).add(id));
-    if (id === 'tracing') this.replayTrace();
-  }
-
-  protected replayTrace() {
-    if (this.still) return this.cursor.set(this.traceScale);
-    // Linear sweep: the cursor is time, so every bar grows at the same rate. Bars skip their CSS transition meanwhile.
-    this.sweeping.set(true);
-    const t0 = performance.now();
-    const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / 1800);
-      this.cursor.set(p * this.traceScale);
-      if (p < 1) requestAnimationFrame(step);
-      else this.sweeping.set(false);
-    };
-    requestAnimationFrame(step);
   }
 
   /** Loads the 3D terminal. Without WebGL, or with reduced motion, the CSS versions stay. */
@@ -204,76 +157,6 @@ export class App {
     }
   }
 
-  // The hero name swells toward the cursor (Mona Sans weight and width axes). Letter centres are measured
-  // once when the pointer enters, so the swelling itself never moves the targets it is measured against.
-  // They are kept in page coordinates, so scrolling while hovering does not throw them off.
-  // On touch: a finger dragged along the name swells it the same way, and a tap sends a wave out from the finger.
-  private letters: { el: HTMLElement; x: number; y: number; p: string }[] = [];
-  private lensFrame = 0;
-  private touch = { x: 0, y: 0, t: 0 };
-  /** Sets one letter's swell (0-1), touching the style only when the rounded value changes. */
-  private swell(l: (typeof this.letters)[number], p: number) {
-    const v = p.toFixed(2);
-    if (v !== l.p) l.el.style.setProperty('--p', (l.p = v));
-  }
-  private measure(name: HTMLElement) {
-    this.letters = [...name.querySelectorAll<HTMLElement>('.ch')].map((el) => {
-      const r = el.getBoundingClientRect();
-      return { el, x: r.left + r.width / 2 + scrollX, y: r.top + r.height / 2 + scrollY, p: '0' };
-    });
-  }
-  protected lensEnter(e: PointerEvent) {
-    if (this.still || e.pointerType !== 'mouse') return;
-    this.measure(e.currentTarget as HTMLElement);
-  }
-  protected lensLeave(e: PointerEvent) {
-    if (e.pointerType === 'mouse') this.lensOff(); // a finger also "leaves" when it lifts; that must not cut a wave short
-  }
-  protected touchDown(e: PointerEvent) {
-    if (this.still || e.pointerType === 'mouse') return;
-    this.measure(e.currentTarget as HTMLElement);
-    this.touch = { x: e.pageX, y: e.pageY, t: e.timeStamp };
-    this.lens(e);
-  }
-  protected touchUp(e: PointerEvent) {
-    if (e.pointerType === 'mouse' || !this.letters.length) return;
-    const tap =
-      e.timeStamp - this.touch.t < 350 &&
-      Math.hypot(e.pageX - this.touch.x, e.pageY - this.touch.y) < 12;
-    if (tap) this.wave(e.pageX);
-    else this.lensOff();
-  }
-  /** A swell that travels out from x through the letters, then settles. */
-  private wave(x: number) {
-    cancelAnimationFrame(this.lensFrame);
-    const t0 = performance.now();
-    const step = (now: number) => {
-      let moving = false;
-      for (const l of this.letters) {
-        const k = (now - t0 - Math.abs(l.x - x) * 1.4) / 460; // the further the letter, the later it swells
-        if (k < 1) moving = true;
-        this.swell(l, k > 0 && k < 1 ? Math.sin(Math.PI * k) : 0);
-      }
-      if (moving) this.lensFrame = requestAnimationFrame(step);
-      else this.letters = [];
-    };
-    this.lensFrame = requestAnimationFrame(step);
-  }
-  protected lens(e: PointerEvent) {
-    if (!this.letters.length) return;
-    cancelAnimationFrame(this.lensFrame);
-    this.lensFrame = requestAnimationFrame(() => {
-      for (const l of this.letters) {
-        this.swell(l, Math.max(0, 1 - Math.hypot(e.pageX - l.x, (e.pageY - l.y) * 1.6) / 190));
-      }
-    });
-  }
-  protected lensOff() {
-    cancelAnimationFrame(this.lensFrame);
-    this.letters.forEach((l) => this.swell(l, 0));
-    this.letters = [];
-  }
-
   protected reprint() {
     this.stage?.reprint();
   }
@@ -283,16 +166,6 @@ export class App {
     const el = document.getElementById(CHAPTERS[target].id);
     el?.scrollIntoView({ behavior: this.still ? 'auto' : 'smooth' });
     el?.focus({ preventScroll: true }); // the next Tab continues inside the chapter
-  }
-
-  /** Opens one role (closing the others). If the closing panel above pulls this role out of view, bring it back. */
-  protected pick(i: number, e: Event) {
-    this.picked.set(this.picked() === i ? -1 : i);
-    const button = e.currentTarget as HTMLElement;
-    setTimeout(
-      () => button.scrollIntoView({ block: 'nearest', behavior: this.still ? 'auto' : 'smooth' }),
-      this.still ? 0 : 380,
-    );
   }
 
   protected onKey(e: KeyboardEvent) {
